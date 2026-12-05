@@ -95,6 +95,7 @@ jobs:
             -scheme SeedViewer \
             -sdk iphoneos \
             -configuration Release \
+            -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -102,8 +103,12 @@ jobs:
 
       - name: Package into IPA
         run: |
-          APP_PATH=$(find BuildWork -name "SeedViewer.app" -type d | head -n 1)
+          APP_PATH=$(find BuildWork -name "*.app" -type d | head -n 1)
           echo "Found app at: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app bundle found"
+            exit 1
+          fi
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
