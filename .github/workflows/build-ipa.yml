@@ -48,12 +48,24 @@ jobs:
           <dict>
             <key>CFBundleName</key>
             <string>SeedViewer</string>
+            <key>CFBundleDisplayName</key>
+            <string>SeedViewer</string>
             <key>CFBundleIdentifier</key>
             <string>com.electric.eliminator.SeedViewer</string>
+            <key>CFBundleExecutable</key>
+            <string>SeedViewer</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
             <key>CFBundleVersion</key>
             <string>1</string>
             <key>CFBundleShortVersionString</key>
             <string>1.0</string>
+            <key>MinimumOSVersion</key>
+            <string>16.0</string>
+            <key>UIDeviceFamily</key>
+            <array>
+              <integer>1</integer>
+            </array>
             <key>UILaunchScreen</key>
             <dict/>
           </dict>
@@ -109,10 +121,10 @@ jobs:
             echo "No .app bundle found"
             exit 1
           fi
+          rm -rf ipa_out SeedViewer.ipa
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
-          cd ipa_out
-          zip -r ../SeedViewer.ipa Payload
+          ditto -c -k --sequesterRsrc --keepParent ipa_out/Payload SeedViewer.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
