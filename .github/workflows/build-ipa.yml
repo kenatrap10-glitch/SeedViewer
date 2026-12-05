@@ -1,0 +1,116 @@
+name: Build SeedViewer IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate project files & create Xcode project
+        run: |
+          mkdir -p BuildWork/SeedViewer
+          SRC_DIR="."
+          if [ -f "A4153209-81D4-4031-BE2A-A8D7E4EF0C76/SeedViewerApp.swift" ]; then
+            SRC_DIR="A4153209-81D4-4031-BE2A-A8D7E4EF0C76"
+          fi
+
+          if [ -f "$SRC_DIR/SeedViewerApp.swift" ]; then
+            cp "$SRC_DIR/SeedViewerApp.swift" BuildWork/SeedViewer/
+          elif [ -f "SeedViewerApp.swift" ]; then
+            cp "SeedViewerApp.swift" BuildWork/SeedViewer/
+          fi
+
+          if [ -f "$SRC_DIR/ContentView.swift" ]; then
+            cp "$SRC_DIR/ContentView.swift" BuildWork/SeedViewer/
+          elif [ -f "ContentView.swift" ]; then
+            cp "ContentView.swift" BuildWork/SeedViewer/
+          fi
+
+          if [ -d "$SRC_DIR/Resources" ]; then
+            cp -R "$SRC_DIR/Resources/"* BuildWork/SeedViewer/ 2>/dev/null || true
+          fi
+
+          if [ -f "$SRC_DIR/Config/Project.plist" ]; then
+            cp "$SRC_DIR/Config/Project.plist" BuildWork/SeedViewer/Info.plist
+          elif [ -f "Project.plist" ]; then
+            cp "Project.plist" BuildWork/SeedViewer/Info.plist
+          else
+            cat << 'EOF' > BuildWork/SeedViewer/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>SeedViewer</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.electric.eliminator.SeedViewer</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>UILaunchScreen</key>
+            <dict/>
+          </dict>
+          </plist>
+          EOF
+          fi
+
+          cat << 'EOF' > BuildWork/project.yml
+          name: SeedViewer
+          options:
+            bundleIdPrefix: com.electric.eliminator
+            deploymentTarget:
+              iOS: "16.0"
+          targets:
+            SeedViewer:
+              type: application
+              platform: iOS
+              sources:
+                - path: SeedViewer
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.electric.eliminator.SeedViewer
+                  INFOPLIST_FILE: SeedViewer/Info.plist
+                  SWIFT_VERSION: "5.9"
+                  CODE_SIGN_IDENTITY: ""
+                  CODE_SIGNING_REQUIRED: NO
+                  CODE_SIGNING_ALLOWED: NO
+          EOF
+
+          brew install xcodegen
+          cd BuildWork
+          xcodegen generate
+
+      - name: Build iOS App Bundle
+        run: |
+          cd BuildWork
+          xcodebuild \
+            -project SeedViewer.xcodeproj \
+            -scheme SeedViewer \
+            -sdk iphoneos \
+            -configuration Release \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package into IPA
+        run: |
+          APP_PATH=$(find BuildWork -name "SeedViewer.app" -type d | head -n 1)
+          echo "Found app at: $APP_PATH"
+          mkdir -p ipa_out/Payload
+          cp -R "$APP_PATH" ipa_out/Payload/
+          cd ipa_out
+          zip -r ../SeedViewer.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeedViewer-IPA
+          path: SeedViewer.ipa
